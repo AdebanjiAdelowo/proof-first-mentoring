@@ -28,7 +28,7 @@ npm test
 
 **Status: not published. No database or hosting project exists yet.**
 
-1. Create the Vercel project and add a Neon Postgres database, which sets `DATABASE_URL`.
+1. Create the Vercel project and add a Neon Postgres database in Frankfurt (`fra1`, where the site also runs), which sets `DATABASE_URL`.
 2. Add `ADMIN_PASSWORD` in Vercel yourself, as a secret of at least 16 random characters. `/applications` stays closed until it is set.
 3. Confirm the wording on price, dates, results and what happens after applying.
 4. Send a test form on the live site, read it at `/applications`, then delete it.

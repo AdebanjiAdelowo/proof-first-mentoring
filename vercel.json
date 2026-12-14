@@ -4,6 +4,7 @@
   "buildCommand": "",
   "outputDirectory": "public",
   "cleanUrls": true,
+  "regions": ["fra1"],
   "rewrites": [{ "source": "/applications", "destination": "/api/applications" }],
   "headers": [
     {
