@@ -24,14 +24,15 @@ Open `http://localhost:8770` and `http://localhost:8770/applications`. Any user 
 npm test
 ```
 
-## Before publishing
+## Publishing
 
-**Status: not published. No database or hosting project exists yet.**
+Live at https://proof-first-mentoring.vercel.app (Vercel project `proof-first-mentoring`, Frankfurt). Answers are stored in the Neon database `proof-first-mentoring-db` on the free plan, connected to the live site only.
 
-1. Create the Vercel project and add a Neon Postgres database in Frankfurt (`fra1`, where the site also runs), which sets `DATABASE_URL`.
-2. Add `ADMIN_PASSWORD` in Vercel yourself, as a secret of at least 16 random characters. `/applications` stays closed until it is set.
-3. Confirm the wording on price, dates, results and what happens after applying.
-4. Send a test form on the live site, read it at `/applications`, then delete it.
+```bash
+vercel deploy --prod
+```
+
+`/applications` stays closed until `ADMIN_PASSWORD` in Vercel is at least 16 characters. Publish again after changing it.
 
 ## Limits
 
