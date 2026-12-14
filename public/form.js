@@ -1,0 +1,63 @@
+(() => {
+const form = document.querySelector('form'), $ = s => document.querySelector(s);
+const tabs = [...document.querySelectorAll('[data-topic]')], boxes = [...form.elements.topics];
+const send = $('.send'), status = $('#status');
+let id = crypto.randomUUID();
+form.hidden = false;
+
+function syncTopics() {
+  tabs.forEach(t => t.setAttribute('aria-pressed', boxes.find(b => b.value === t.dataset.topic).checked));
+  const n = boxes.filter(b => b.checked).length;
+  $('#tear').textContent = n ? `${n} ${n === 1 ? 'topic' : 'topics'} picked. They’re filled in on the form.` : 'Tear off the topics you want. They’ll be filled in on the form.';
+}
+function syncKind() {
+  const interest = form.elements.kind.value === 'interest';
+  form.querySelectorAll('[data-apply]').forEach(e => { e.hidden = interest; });
+  form.querySelectorAll('[data-interest]').forEach(e => { e.hidden = !interest; });
+  send.textContent = interest ? 'Register interest' : 'Send application';
+}
+function setError(name, message) {
+  const p = $(`#${name}-error`); if (!p) return;
+  p.textContent = message || ''; p.hidden = !message;
+  const control = $(`#${name}`);
+  if (control.matches('input,textarea')) message ? control.setAttribute('aria-invalid', 'true') : control.removeAttribute('aria-invalid');
+}
+tabs.forEach(t => t.addEventListener('click', () => {
+  const box = boxes.find(b => b.value === t.dataset.topic);
+  box.checked = !box.checked; setError('topics'); syncTopics();
+}));
+form.addEventListener('input', e => {
+  if (e.target.name === 'topics') syncTopics();
+  if (e.target.name === 'kind') syncKind();
+  if (e.target.name === 'other') setError('topics');
+  if (e.target.name !== 'website') setError(e.target.name);
+});
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (send.disabled) return;
+  const data = new FormData(form), body = Object.fromEntries(data);
+  Object.assign(body, { id, topics: data.getAll('topics'), agree: form.elements.agree.checked });
+  send.disabled = true; status.textContent = 'Sending…';
+  let answer = {}, ok = false;
+  try {
+    const r = await fetch('/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    answer = await r.json(); ok = r.ok;
+  } catch { answer = { message: 'Your form was not sent. Check your connection and try again. Your answers are still here.' }; }
+  send.disabled = false;
+  if (ok) {
+    $('#done-text').textContent = body.kind === 'interest' ? 'I have your details and will email you when there is something to share.' : 'I have your application and will reply to the email address you gave.';
+    form.reset(); id = crypto.randomUUID(); syncTopics(); syncKind(); status.textContent = '';
+    form.hidden = true; $('#done').hidden = false;
+    const title = $('#form-title'); title.textContent = body.kind === 'interest' ? 'Interest registered' : 'Application sent'; title.focus();
+    return;
+  }
+  const errors = answer.errors || {};
+  for (const p of form.querySelectorAll('.error')) setError(p.id.replace('-error', ''), errors[p.id.replace('-error', '')]);
+  const first = [...form.querySelectorAll('.error')].find(p => !p.hidden);
+  status.textContent = answer.message || errors.form || (first ? 'Some answers need fixing. I’ve moved you to the first one.' : 'Something went wrong. Try again.');
+  if (first) $(`#${first.id.replace('-error', '')}`).focus();
+});
+// The browser may restore earlier choices when someone comes back to the page.
+addEventListener('pageshow', () => { syncTopics(); syncKind(); });
+syncTopics(); syncKind();
+})();
