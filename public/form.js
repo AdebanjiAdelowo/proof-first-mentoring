@@ -14,7 +14,7 @@ function syncKind() {
   const interest = form.elements.kind.value === 'interest';
   form.querySelectorAll('[data-apply]').forEach(e => { e.hidden = interest; });
   form.querySelectorAll('[data-interest]').forEach(e => { e.hidden = !interest; });
-  send.textContent = interest ? 'Register interest' : 'Send application';
+  send.textContent = interest ? 'Register interest' : 'Send message';
 }
 function setError(name, message) {
   const p = $(`#${name}-error`); if (!p) return;
@@ -45,10 +45,10 @@ form.addEventListener('submit', async event => {
   } catch { answer = { message: 'Your form was not sent. Check your connection and try again. Your answers are still here.' }; }
   send.disabled = false;
   if (ok) {
-    $('#done-text').textContent = body.kind === 'interest' ? 'I have your details and will email you when there is something to share.' : 'I have your application and will reply to the email address you gave.';
+    $('#done-text').textContent = body.kind === 'interest' ? 'You’re on the update list. I’ll email you when I have more details.' : 'I have your mentoring message and will reply to the email address you gave.';
     form.reset(); id = crypto.randomUUID(); syncTopics(); syncKind(); status.textContent = '';
     form.hidden = true; $('#done').hidden = false;
-    const title = $('#form-title'); title.textContent = body.kind === 'interest' ? 'Interest registered' : 'Application sent'; title.focus();
+    const title = $('#form-title'); title.textContent = body.kind === 'interest' ? 'Interest registered' : 'Message sent'; title.focus();
     return;
   }
   const errors = answer.errors || {};

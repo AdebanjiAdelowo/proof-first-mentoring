@@ -1,6 +1,6 @@
 # Proof-First Mentoring
 
-An advert for mentoring with a form for applying or registering interest, and a private page for reading the answers.
+A project mentoring page with a form for enquiries or registering interest, and a private page for reading the messages.
 
 - `public/`: the advert, privacy notice, styles and form script
 - `api/apply.js`: checks and stores a form
