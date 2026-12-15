@@ -25,6 +25,7 @@ main section{max-width:1120px;margin:auto;padding:clamp(40px,6vw,76px) 0 0;width
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 64px}.two h2,.plain h2{margin-bottom:18px}.two p+p{margin-top:14px}
 ol{padding-left:1.3em}li+li{margin-top:10px}li::marker{font-weight:800;color:var(--green)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 40px}.three h3{margin-bottom:6px}
+.sample blockquote{margin:18px 0;padding:16px 20px;background:var(--pink);border-left:4px solid var(--board);font-size:clamp(18px,2.1vw,22px)}.sample .hint{color:var(--soft);font-size:16px;margin-top:12px}
 main .apply{max-width:720px;padding-bottom:72px;scroll-margin-top:0}.apply h2{outline-offset:8px}
 form{margin-top:28px}fieldset,.field{margin-bottom:30px}legend,.field>label:not(.pick){display:block;font-weight:700;font-size:19px;margin-bottom:6px}
 .hint{color:var(--soft);font-size:16px;margin-bottom:8px}.pick+.hint{margin:6px 0 0 36px}

@@ -12,7 +12,10 @@ function syncTopics() {
 }
 function syncKind() {
   const interest = form.elements.kind.value === 'interest';
-  form.querySelectorAll('[data-apply]').forEach(e => { e.hidden = interest; });
+  form.querySelectorAll('[data-apply]').forEach(e => {
+    e.hidden = interest;
+    e.querySelectorAll('input,textarea,select').forEach(control => { control.disabled = interest; });
+  });
   form.querySelectorAll('[data-interest]').forEach(e => { e.hidden = !interest; });
   send.textContent = interest ? 'Register interest' : 'Send message';
 }

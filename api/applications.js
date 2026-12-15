@@ -17,20 +17,21 @@ function refuse(request) {
   return new Response('Sign in to see applications.', { status: 401, headers: { ...HEADERS, 'WWW-Authenticate': 'Basic realm="Applications", charset="UTF-8"' } });
 }
 const topics = r => [...r.topics.map(t => TOPICS[t] || t), r.other].filter(Boolean).join(', ');
+const format = value => ({ ...FORMATS, group: 'Small group', either: 'Either' })[value] || value || '';
 const when = r => new Date(r.created_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
 function csv(rows) {
   // A leading quote mark stops spreadsheets running an answer as a formula.
   const cell = v => { const s = String(v ?? ''); return `"${(/^[\s]*[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
   const lines = [['Received', 'Type', 'Name', 'Email', 'Topics', 'Level', 'Format', 'Hours a week', 'Goal', 'Link'],
-    ...rows.map(r => [when(r), r.kind === 'apply' ? 'Application' : 'Interest', r.name, r.email, topics(r), LEVELS[r.level], FORMATS[r.format], HOURS[r.hours], r.goal, r.link])];
+    ...rows.map(r => [when(r), r.kind === 'apply' ? 'Application' : 'Interest', r.name, r.email, topics(r), LEVELS[r.level], format(r.format), HOURS[r.hours], r.goal, r.link])];
   return '﻿' + lines.map(l => l.map(cell).join(',')).join('\r\n');
 }
 function page(rows) {
   const n = kind => rows.filter(r => r.kind === kind).length;
   const items = rows.map(r => `<article><h2>${esc(r.name)}</h2><p class="meta">${r.kind === 'apply' ? 'Applied' : 'Interested'} on ${when(r)}</p>
 <dl><dt>Email</dt><dd><a href="mailto:${esc(encodeURIComponent(r.email).replace('%40', '@'))}">${esc(r.email)}</a></dd><dt>Topics</dt><dd>${esc(topics(r))}</dd>
-${r.kind === 'apply' ? `<dt>Level</dt><dd>${esc(LEVELS[r.level])}</dd><dt>Format</dt><dd>${esc(FORMATS[r.format])}</dd><dt>Hours a week</dt><dd>${esc(HOURS[r.hours])}</dd>` : ''}
+${r.kind === 'apply' ? `<dt>Level</dt><dd>${esc(LEVELS[r.level])}</dd><dt>Format</dt><dd>${esc(format(r.format))}</dd><dt>Hours a week</dt><dd>${esc(HOURS[r.hours])}</dd>` : ''}
 ${r.goal ? `<dt>${r.kind === 'apply' ? 'Goal' : 'Note'}</dt><dd class="long">${esc(r.goal)}</dd>` : ''}${r.link ? `<dt>Link</dt><dd><a rel="noreferrer noopener" href="${esc(r.link)}">${esc(r.link)}</a></dd>` : ''}</dl>
 <details><summary>Delete</summary><form method="post" action="/applications"><input type="hidden" name="id" value="${esc(r.id)}"><p>This permanently deletes what ${esc(r.name)} sent.</p><button>Delete permanently</button></form></details></article>`).join('\n');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Applications</title><link rel="stylesheet" href="/styles.css"></head>
