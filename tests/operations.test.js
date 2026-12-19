@@ -100,6 +100,18 @@ test('provider failures keep the form saved, are logged without personal data, a
   });
   assert.equal((await rows()).length, 3);
 });
+test('with receipts switched off only the owner is emailed, and no receipt is claimed', async () => {
+  await clear();
+  await withEmail(async () => {
+    process.env.SEND_RECEIPTS = 'false';
+    const p = provider();
+    try {
+      const answer = await (await send(person({ email: 'someone@example.com' }))).json();
+      assert.equal(answer.receipt, 'off');
+      assert.deepEqual(p.calls.map(c => c.body.to[0]), [EMAIL.NOTIFICATION_EMAIL]);
+    } finally { p.restore(); delete process.env.SEND_RECEIPTS; }
+  });
+});
 test('without email settings nothing is sent and the form still works', async () => {
   await clear();
   const p = provider();
