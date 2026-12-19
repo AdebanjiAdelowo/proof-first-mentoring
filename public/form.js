@@ -1,7 +1,7 @@
 (() => {
-const form = document.querySelector('form'), $ = s => document.querySelector(s);
+const form = document.querySelector('.apply form'), $ = s => document.querySelector(s);
 const tabs = [...document.querySelectorAll('[data-topic]')], boxes = [...form.elements.topics];
-const send = $('.send'), status = $('#status');
+const send = form.querySelector('.send'), status = $('#status');
 let id = crypto.randomUUID();
 form.hidden = false;
 
@@ -60,6 +60,40 @@ form.addEventListener('submit', async event => {
   status.textContent = answer.message || errors.form || (first ? 'Some answers need fixing. I’ve moved you to the first one.' : 'Something went wrong. Try again.');
   if (first) $(`#${first.id.replace('-error', '')}`).focus();
 });
+// The short "keep me informed" form: name, email and consent only.
+const quick = $('#quick'), quickSend = quick.querySelector('.send'), quickStatus = quick.querySelector('.status');
+let quickId = crypto.randomUUID();
+quick.hidden = false;
+const quickError = (name, message) => {
+  const p = $(`#quick-${name}-error`); if (!p) return;
+  p.textContent = message || ''; p.hidden = !message;
+  const control = $(`#quick-${name}`);
+  if (control.type !== 'checkbox') message ? control.setAttribute('aria-invalid', 'true') : control.removeAttribute('aria-invalid');
+};
+quick.addEventListener('input', e => { if (e.target.name !== 'website') quickError(e.target.name); });
+quick.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (quickSend.disabled) return;
+  const body = { id: quickId, kind: 'interest', name: quick.elements.name.value, email: quick.elements.email.value, topics: [], goal: '', agree: quick.elements.agree.checked, website: quick.elements.website.value };
+  quickSend.disabled = true; quickStatus.textContent = 'Sending…';
+  let answer = {}, ok = false;
+  try {
+    const r = await fetch('/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    answer = await r.json(); ok = r.ok;
+  } catch { answer = { message: 'That was not sent. Check your connection and try again.' }; }
+  quickSend.disabled = false;
+  if (ok) {
+    quick.hidden = true; quickId = crypto.randomUUID();
+    const done = $('.quick-done'); done.textContent = 'You’re on the update list. I’ll email you when the pilot opens or there’s news.'; done.hidden = false;
+    return;
+  }
+  const errors = answer.errors || {};
+  ['name', 'email', 'agree'].forEach(n => quickError(n, errors[n]));
+  const first = ['name', 'email', 'agree'].find(n => errors[n]);
+  quickStatus.textContent = answer.message || errors.form || (first ? 'Fix the highlighted answer.' : 'Something went wrong. Try again.');
+  if (first) $(`#quick-${first}`).focus();
+});
+
 // The browser may restore earlier choices when someone comes back to the page.
 addEventListener('pageshow', () => { syncTopics(); syncKind(); });
 syncTopics(); syncKind();

@@ -32,6 +32,14 @@ test('applications and interest are stored once', async () => {
   assert.equal((await send(person({ kind: 'interest', level: undefined, format: undefined, hours: undefined, goal: '' }))).status, 200);
   assert.equal((await rows()).length, 2);
 });
+test('interest can be just a name, an email and consent', async () => {
+  await clear();
+  const quick = { id: crypto.randomUUID(), kind: 'interest', name: 'Quick Person', email: 'quick@example.com', topics: [], goal: '', agree: true };
+  assert.equal((await send(quick)).status, 200);
+  assert.deepEqual((await rows()).map(r => [r.kind, r.email, r.topics]), [['interest', 'quick@example.com', []]]);
+  assert.deepEqual(Object.keys(check({ ...quick, agree: false }).errors), ['agree']);
+  assert.ok(check(person({ topics: [], other: '' })).errors.topics, 'an application still needs a topic');
+});
 test('incomplete or invalid answers are refused', () => {
   assert.deepEqual(Object.keys(check({ kind: 'apply', id: crypto.randomUUID() }).errors).sort(), ['agree', 'email', 'format', 'goal', 'hours', 'level', 'name', 'topics']);
   for (const bad of [{ link: 'javascript:alert(1)' }, { topics: ['toString'] }, { level: 'constructor' }, { email: 'a@b' }, { goal: 'x'.repeat(1501) }, { agree: 'yes' }]) assert.ok(check(person(bad)).errors, JSON.stringify(bad));
