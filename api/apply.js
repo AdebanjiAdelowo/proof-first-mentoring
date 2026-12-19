@@ -44,7 +44,7 @@ async function sendEmailNotifications(value) {
     `Topics: ${value.topics.join(', ') || 'Not specified'}`,
     `Experience: ${value.level || 'Not specified'}`, `Weekly time: ${value.hours || 'Not specified'}`,
     `Project link: ${value.link || 'Not supplied'}`, '', 'Message:', value.goal || 'No additional message'
-  ].join('\\n');
+  ].join(String.fromCharCode(10));
   const send = async (to, subject, text) => {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
