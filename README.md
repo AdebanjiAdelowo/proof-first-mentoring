@@ -4,7 +4,7 @@ A paid one-to-one technical project-review offer, a form for enquiries or regist
 
 - `public/`: the offer, privacy notice, styles and form script
 - `api/apply.js`: validates and stores forms, applies per-IP rate limits, and sends email notifications/receipts when configured
-- `api/applications.js`: the private page at `/applications`, with CSV download and delete
+- `api/applications.js`: the private page at `/applications`: status per entry (New, Replied, Interested, Scheduled, Client, Closed), search, filters, pages, CSV download of the current filter, and delete
 - `api/cleanup.js`: authenticated scheduled retention cleanup
 - `lib/fields.js`: form choices and validation rules
 
@@ -28,12 +28,13 @@ Set these in the Vercel project before enabling the related functionality:
 |---|---|
 | `DATABASE_URL` | Neon Postgres connection string |
 | `ADMIN_PASSWORD` | Private applications inbox password; at least 16 characters |
-| `CRON_SECRET` | Secret bearer token for the daily retention endpoint |
+| `CRON_SECRET` | Secret bearer token for the daily retention endpoint. Vercel Cron sends it automatically once it is set |
+| `RATE_LIMIT_SECRET` | Key for hashing source IP addresses. Falls back to `ADMIN_PASSWORD` if unset; set its own value so changing the password does not reset limits |
 | `RESEND_API_KEY` | Resend API key for email delivery |
 | `NOTIFICATION_EMAIL` | Address that receives new enquiries |
 | `EMAIL_FROM` | Verified sender address/domain in Resend, e.g. `Proof-First Mentoring <hello@your-verified-domain>` |
 
-Email notifications are deliberately best-effort: form submissions remain saved even if an email provider is unavailable. The endpoint logs delivery failures. Do not put secrets in source control.
+Email is best-effort: a form is saved even if Resend is down or slow (each call gives up after 8 seconds). A form sent twice is stored and emailed once. The applicant is told a confirmation is on its way only when Resend returned a message id. Failures are logged by type, never with names or addresses. Do not put secrets in source control.
 
 ## Publishing
 
@@ -47,7 +48,7 @@ Vercel runs `/api/cleanup` daily at 03:00 UTC. Configure `CRON_SECRET` in Vercel
 
 ## Abuse prevention and retention
 
-- The form accepts up to five submissions per source IP per hour. Only a SHA-256 hash is stored for rate limiting; raw IP addresses are not written to the applications table.
+- The form accepts up to five submissions per source IP per hour, and 60 an hour in total. Only a keyed HMAC-SHA-256 of the IP is stored for rate limiting, never the address itself.
 - A honeypot catches simple automated submissions. Add Vercel Firewall rules if traffic patterns require stronger edge protection.
 - Application records are deleted after 12 months. Rate-limit hashes are deleted after two days.
 - Email delivery requires the Resend variables above and a verified sender domain. Confirm both the owner notification and applicant receipt arrive before promoting the form.
