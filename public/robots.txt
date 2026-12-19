@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /applications
+Sitemap: https://proof-first-mentoring.vercel.app/sitemap.xml
