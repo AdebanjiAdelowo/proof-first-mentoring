@@ -50,6 +50,6 @@ Vercel runs `/api/cleanup` daily at 03:00 UTC. Configure `CRON_SECRET` in Vercel
 - The form accepts up to five submissions per source IP per hour. Only a SHA-256 hash is stored for rate limiting; raw IP addresses are not written to the applications table.
 - A honeypot catches simple automated submissions. Add Vercel Firewall rules if traffic patterns require stronger edge protection.
 - Application records are deleted after 12 months. Rate-limit hashes are deleted after two days.
-- Email delivery requires the Resend variables above and a verified sender domain.
+- Email delivery requires the Resend variables above and a verified sender domain. Confirm both the owner notification and applicant receipt arrive before promoting the form.
 
 The Bricolage Grotesque font is under the SIL Open Font License (`public/fonts/LICENSE.txt`).
