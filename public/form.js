@@ -1,5 +1,7 @@
 (() => {
 const form = document.querySelector('.apply form'), $ = s => document.querySelector(s);
+// Only claim an email went out when the server says the provider accepted it.
+const receiptNote = receipt => receipt === 'sent' ? ' A confirmation email is on its way.' : '';
 const tabs = [...document.querySelectorAll('[data-topic]')], boxes = [...form.elements.topics];
 const send = form.querySelector('.send'), status = $('#status');
 let id = crypto.randomUUID();
@@ -50,7 +52,7 @@ form.addEventListener('submit', async event => {
   } catch { answer = { message: 'Your form was not sent. Check your connection and try again. Your answers are still here.' }; }
   send.disabled = false;
   if (ok) {
-    $('#done-text').textContent = body.kind === 'interest' ? 'You’re on the update list. I’ll email you when I have more details.' : 'I have your mentoring message and will reply to the email address you gave.';
+    $('#done-text').textContent = (body.kind === 'interest' ? 'You’re on the update list. I’ll email you when I have more details.' : 'I have your project-review enquiry and will reply to the email address you gave.') + receiptNote(answer.receipt);
     form.reset(); id = crypto.randomUUID(); syncTopics(); syncKind(); status.textContent = '';
     form.hidden = true; $('#done').hidden = false;
     const title = $('#form-title'); title.textContent = body.kind === 'interest' ? 'Interest registered' : 'Message sent'; title.focus();
@@ -86,7 +88,7 @@ quick.addEventListener('submit', async event => {
   quickSend.disabled = false;
   if (ok) {
     quick.hidden = true; quickId = crypto.randomUUID();
-    const done = $('.quick-done'); done.textContent = 'You’re on the update list. I’ll email you when the pilot opens or there’s news.'; done.hidden = false;
+    const done = $('.quick-done'); done.textContent = 'You’re on the update list. I’ll email you when the pilot opens or there’s news.' + receiptNote(answer.receipt); done.hidden = false;
     return;
   }
   const errors = answer.errors || {};
