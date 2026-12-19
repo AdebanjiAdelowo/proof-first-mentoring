@@ -21,7 +21,7 @@ const clear = async () => { await see(); await db.query('DELETE FROM application
 test('the page offers the same choices the server accepts', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   for (const [name, options] of Object.entries({ topics: TOPICS, level: LEVELS, format: FORMATS, hours: HOURS })) {
-    const found = [...html.matchAll(new RegExp(`name="${name}" value="([^"]+)"><span>([^<]+)`, 'g'))].map(m => [m[1], m[2]]);
+    const found = [...html.matchAll(new RegExp(`name="${name}" value="([^"]+)"[^>]*><span>([^<]+)`, 'g'))].map(m => [m[1], m[2]]);
     assert.deepEqual(Object.fromEntries(found), Object.fromEntries(Object.entries(options)));
   }
 });
