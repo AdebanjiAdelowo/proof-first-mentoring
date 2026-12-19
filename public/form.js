@@ -17,6 +17,8 @@ function syncKind() {
     e.querySelectorAll('input,textarea,select').forEach(control => { control.disabled = interest; });
   });
   form.querySelectorAll('[data-interest]').forEach(e => { e.hidden = !interest; });
+  form.querySelectorAll('[data-consent-apply]').forEach(e => { e.hidden = interest; });
+  form.querySelectorAll('[data-consent-interest]').forEach(e => { e.hidden = !interest; });
   send.textContent = interest ? 'Register interest' : 'Send message';
 }
 function setError(name, message) {
