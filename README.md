@@ -29,6 +29,7 @@ Set these in the Vercel project before enabling the related functionality:
 | `DATABASE_URL` | Neon Postgres connection string |
 | `ADMIN_PASSWORD` | Private applications inbox password; at least 16 characters |
 | `CRON_SECRET` | Secret bearer token for the daily retention endpoint. Vercel Cron sends it automatically once it is set |
+| `SITE_URL` | Optional. Base address used for the inbox link in owner emails; defaults to `https://proof-first-mentoring.vercel.app` |
 | `SEND_RECEIPTS` | Set to `false` to email only the owner. Use this until `EMAIL_FROM` is on a domain verified in Resend: Resend’s test sender (`onboarding@resend.dev`) can only deliver to the Resend account’s own address |
 | `RATE_LIMIT_SECRET` | Key for hashing source IP addresses. Falls back to `ADMIN_PASSWORD` if unset; set its own value so changing the password does not reset limits |
 | `RESEND_API_KEY` | Resend API key for email delivery |
