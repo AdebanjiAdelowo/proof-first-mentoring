@@ -60,6 +60,7 @@ test('a new enquiry emails the owner and the applicant once, and says so only wh
       assert.ok(owner && receipt);
       assert.equal(owner.auth, 'Bearer ' + EMAIL.RESEND_API_KEY);
       assert.equal(owner.body.reply_to, 'ada@example.com');
+      assert.match(owner.body.text, /https:\/\/proof-first-mentoring\.vercel\.app\/applications$/);
       assert.match(owner.body.text, /My RAG system misses citations/);
       assert.equal(receipt.body.reply_to, EMAIL.NOTIFICATION_EMAIL);
       assert.ok(!receipt.body.text.includes('RAG'), 'the receipt never echoes what was typed');
