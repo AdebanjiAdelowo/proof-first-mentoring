@@ -12,11 +12,11 @@ const db = new PGlite();
 useDatabase(async (t, p) => (await db.query(t, p)).rows);
 process.env.ADMIN_PASSWORD = password;
 const person = extra => ({ id: crypto.randomUUID(), kind: 'apply', name: 'Test Person', email: 'test@example.com', topics: ['ai'], level: 'new', format: 'one', hours: '5', goal: 'Build a search tool', agree: true, ...extra });
-const send = (body, headers = {}) => apply(new Request(site + '/api/apply', { method: 'POST', headers: { origin: site, 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }));
+const send = (body, headers = {}) => apply(new Request(site + '/api/apply', { method: 'POST', headers: { origin: site, 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.10', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }));
 const auth = p => ({ authorization: 'Basic ' + Buffer.from('me:' + p).toString('base64') });
 const rows = async () => (await db.query('SELECT * FROM applications')).rows;
 const see = (path = '/applications', headers = auth(password)) => admin.GET(new Request(site + path, { headers }));
-const clear = async () => { await see(); await db.query('DELETE FROM applications'); };
+const clear = async () => { await see(); await db.query('DELETE FROM applications'); await db.query('DELETE FROM application_rate_limits'); };
 
 test('the page offers the same choices the server accepts', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');

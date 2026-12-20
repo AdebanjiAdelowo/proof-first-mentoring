@@ -1,11 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { list, remove } from '../lib/db.js';
+import { list, counts, remove, setStatus, STATUSES, PAGE_SIZE } from '../lib/db.js';
 import { TOPICS, LEVELS, FORMATS, HOURS } from '../lib/fields.js';
 import { sameOrigin } from '../lib/origin.js';
 
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const hash = s => createHash('sha256').update(s).digest();
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function refuse(request) {
   const password = process.env.ADMIN_PASSWORD || '';
@@ -20,36 +21,72 @@ const topics = r => [...r.topics.map(t => TOPICS[t] || t), r.other].filter(Boole
 const format = value => ({ ...FORMATS, group: 'Small group', either: 'Either' })[value] || value || '';
 const when = r => new Date(r.created_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
+/** Reads the filters from a URL, keeping only values the page understands. */
+function filters(url) {
+  const p = url.searchParams, status = p.get('status') || '', kind = p.get('kind') || '';
+  return {
+    status: Object.hasOwn(STATUSES, status) ? status : '',
+    kind: ['apply', 'interest'].includes(kind) ? kind : '',
+    q: (p.get('q') || '').trim().slice(0, 100),
+    page: Math.min(Math.max(parseInt(p.get('page'), 10) || 1, 1), 10000),
+  };
+}
+const query = (f, extra = {}) => {
+  const p = new URLSearchParams(Object.entries({ ...f, ...extra }).filter(([k, v]) => v && !(k === 'page' && v === 1)));
+  return p.size ? '?' + p : '';
+};
+
 function csv(rows) {
   // A leading quote mark stops spreadsheets running an answer as a formula.
-  const cell = v => { const s = String(v ?? ''); return `"${(/^[\s]*[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
-  const lines = [['Received', 'Type', 'Name', 'Email', 'Topics', 'Level', 'Format', 'Hours a week', 'Goal', 'Link'],
-    ...rows.map(r => [when(r), r.kind === 'apply' ? 'Application' : 'Interest', r.name, r.email, topics(r), LEVELS[r.level], format(r.format), HOURS[r.hours], r.goal, r.link])];
+  const cell = v => { const s = String(v ?? ''); return `"${(/^[\s]*[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
+  const lines = [['Received', 'Type', 'Status', 'Name', 'Email', 'Topics', 'Level', 'Format', 'Hours a week', 'Goal', 'Link'],
+    ...rows.map(r => [when(r), r.kind === 'apply' ? 'Application' : 'Interest', STATUSES[r.status] || r.status, r.name, r.email, topics(r), LEVELS[r.level], format(r.format), HOURS[r.hours], r.goal, r.link])];
   return '﻿' + lines.map(l => l.map(cell).join(',')).join('\r\n');
 }
-function page(rows) {
-  const n = kind => rows.filter(r => r.kind === kind).length;
-  const items = rows.map(r => `<article><h2>${esc(r.name)}</h2><p class="meta">${r.kind === 'apply' ? 'Applied' : 'Interested'} on ${when(r)}</p>
-<dl><dt>Email</dt><dd><a href="mailto:${esc(encodeURIComponent(r.email).replace('%40', '@'))}">${esc(r.email)}</a></dd><dt>Topics</dt><dd>${esc(topics(r))}</dd>
+
+function page(rows, f, tally) {
+  const total = rows[0]?.total || 0, pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const back = '/applications' + query(f);
+  const option = (value, label, current) => `<option value="${value}"${value === current ? ' selected' : ''}>${esc(label)}</option>`;
+  const items = rows.map(r => `<article><h2>${esc(r.name)}</h2><p class="meta">${r.kind === 'apply' ? 'Enquiry' : 'Update list'} · ${when(r)} · <strong>${esc(STATUSES[r.status] || r.status)}</strong></p>
+<dl><dt>Email</dt><dd><a href="mailto:${esc(encodeURIComponent(r.email).replace('%40', '@'))}">${esc(r.email)}</a></dd>${topics(r) ? `<dt>Topics</dt><dd>${esc(topics(r))}</dd>` : ''}
 ${r.kind === 'apply' ? `<dt>Level</dt><dd>${esc(LEVELS[r.level])}</dd><dt>Format</dt><dd>${esc(format(r.format))}</dd><dt>Hours a week</dt><dd>${esc(HOURS[r.hours])}</dd>` : ''}
-${r.goal ? `<dt>${r.kind === 'apply' ? 'Goal' : 'Note'}</dt><dd class="long">${esc(r.goal)}</dd>` : ''}${r.link ? `<dt>Link</dt><dd><a rel="noreferrer noopener" href="${esc(r.link)}">${esc(r.link)}</a></dd>` : ''}</dl>
-<details><summary>Delete</summary><form method="post" action="/applications"><input type="hidden" name="id" value="${esc(r.id)}"><p>This permanently deletes what ${esc(r.name)} sent.</p><button>Delete permanently</button></form></details></article>`).join('\n');
+${r.goal ? `<dt>${r.kind === 'apply' ? 'Project' : 'Note'}</dt><dd class="long">${esc(r.goal)}</dd>` : ''}${r.link ? `<dt>Link</dt><dd><a rel="noreferrer noopener" href="${esc(r.link)}">${esc(r.link)}</a></dd>` : ''}</dl>
+<form class="status-form" method="post" action="/applications"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="back" value="${esc(back)}">
+<label for="s-${esc(r.id)}">Status</label><select id="s-${esc(r.id)}" name="status">${Object.entries(STATUSES).map(([k, v]) => option(k, v, r.status)).join('')}</select><button>Save</button></form>
+<details><summary>Delete</summary><form method="post" action="/applications"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="back" value="${esc(back)}"><p>This permanently deletes what ${esc(r.name)} sent.</p><button class="danger">Delete permanently</button></form></details></article>`).join('\n');
+  const summary = Object.entries(STATUSES).map(([k, v]) => `${esc(v)}: ${tally[k] || 0}`).join(' · ');
+  const nav = pages > 1 ? `<nav class="pager" aria-label="Pages">${f.page > 1 ? `<a href="/applications${query(f, { page: f.page - 1 })}">Newer</a>` : ''}<span>Page ${f.page} of ${pages}</span>${f.page < pages ? `<a href="/applications${query(f, { page: f.page + 1 })}">Older</a>` : ''}</nav>` : '';
+  const filtered = f.status || f.kind || f.q;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Applications</title><link rel="stylesheet" href="/styles.css"></head>
-<body class="inbox"><main><h1>Applications</h1><p>${n('apply')} applied, ${n('interest')} interested.</p>${rows.length ? `<p><a href="/applications?format=csv" download>Download as a spreadsheet (CSV)</a></p>${items}` : '<p>Nothing yet. New applications will appear here when you reload the page.</p>'}</main></body></html>`;
+<body class="inbox"><main><h1>Applications</h1><p>${summary}</p>
+<form class="filters" method="get" action="/applications" role="search"><div><label for="q">Search name, email or text</label><input id="q" name="q" type="search" value="${esc(f.q)}" maxlength="100"></div>
+<div><label for="status">Status</label><select id="status" name="status">${option('', 'Any', f.status)}${Object.entries(STATUSES).map(([k, v]) => option(k, v, f.status)).join('')}</select></div>
+<div><label for="kind">Type</label><select id="kind" name="kind">${option('', 'Any', f.kind)}${option('apply', 'Enquiry', f.kind)}${option('interest', 'Update list', f.kind)}</select></div><button>Show</button>${filtered ? ' <a href="/applications">Clear</a>' : ''}</form>
+<p>${total} ${total === 1 ? 'match' : 'matches'}.${total ? ` <a href="/applications${query({ ...f, page: 1 }, { format: 'csv' })}" download>Download these as a spreadsheet (CSV)</a>` : ''}</p>
+${total ? items : `<p>${filtered ? 'Nothing matches these filters.' : 'Nothing yet. New applications will appear here when you reload the page.'}</p>`}${nav}</main></body></html>`;
 }
 
 export async function GET(request) {
   const refused = refuse(request); if (refused) return refused;
-  const rows = await list();
-  if (new URL(request.url).searchParams.get('format') === 'csv')
-    return new Response(csv(rows), { headers: { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="applications.csv"' } });
-  return new Response(page(rows), { headers: { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
+  const url = new URL(request.url), f = filters(url);
+  if (url.searchParams.get('format') === 'csv')
+    return new Response(csv(await list({ ...f, page: undefined })), { headers: { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="applications.csv"' } });
+  return new Response(page(await list(f), f, await counts()), { headers: { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
 }
 export async function POST(request) {
   const refused = refuse(request); if (refused) return refused;
-  if (!sameOrigin(request)) return new Response('Use the button on the applications page.', { status: 403, headers: HEADERS });
-  const id = String((await request.formData()).get('id') || '');
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response('That entry was not found.', { status: 400, headers: HEADERS });
-  await remove(id);
-  return new Response(null, { status: 303, headers: { ...HEADERS, Location: '/applications' } });
+  if (!sameOrigin(request)) return new Response('Use the buttons on the applications page.', { status: 403, headers: HEADERS });
+  const form = await request.formData(), id = String(form.get('id') || ''), action = String(form.get('action') || 'delete');
+  if (!ID.test(id)) return new Response('That entry was not found.', { status: 400, headers: HEADERS });
+  if (action === 'status') {
+    const status = String(form.get('status') || '');
+    if (!Object.hasOwn(STATUSES, status)) return new Response('Choose one of the listed statuses.', { status: 400, headers: HEADERS });
+    await setStatus(id, status);
+  } else if (action === 'delete') await remove(id);
+  else return new Response('Unknown action.', { status: 400, headers: HEADERS });
+  // Only ever return to the applications page itself.
+  const back = String(form.get('back') || '');
+  const location = /^\/applications(\?[\w=&%+.-]*)?$/.test(back) ? back : '/applications';
+  return new Response(null, { status: 303, headers: { ...HEADERS, Location: location } });
 }
