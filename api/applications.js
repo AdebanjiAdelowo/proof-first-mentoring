@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { list, counts, remove, setStatus, STATUSES, PAGE_SIZE } from '../lib/db.js';
+import { list, counts, remove, setStatus, publish, unpublish, STATUSES, PAGE_SIZE } from '../lib/db.js';
 import { TOPICS, LEVELS, FORMATS, HOURS } from '../lib/fields.js';
 import { sameOrigin } from '../lib/origin.js';
 
@@ -45,6 +45,15 @@ function csv(rows) {
   return '﻿' + lines.map(l => l.map(cell).join(',')).join('\r\n');
 }
 
+/** The publish controls for one piece of feedback, or the reason it can't be published. */
+function share(r, back) {
+  const form = (action, label, note) => `<form class="share" method="post" action="/applications"><input type="hidden" name="action" value="${action}"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="back" value="${esc(back)}"><button>${label}</button> <span class="meta">${note}</span></form>`;
+  if (r.published_at) return form('unpublish', 'Unpublish', 'Removes it from the site within a minute.');
+  if (!r.quote) return '<p class="meta">Can’t be published: they didn’t allow a quote.</p>';
+  if (!r.is_client) return '<p class="meta">Can’t be published yet: mark their enquiry (same email) as Client first.</p>';
+  return form('publish', 'Publish on the site', `Shows this text with “${esc(r.name.trim().split(/\s+/)[0])}” only.`);
+}
+
 function page(rows, f, tally) {
   const total = rows[0]?.total || 0, pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const back = '/applications' + query(f);
@@ -52,7 +61,8 @@ function page(rows, f, tally) {
   const items = rows.map(r => `<article><h2>${esc(r.name)}</h2><p class="meta">${KIND[r.kind] || esc(r.kind)} · ${when(r)} · <strong>${esc(STATUSES[r.status] || r.status)}</strong></p>
 <dl><dt>Email</dt><dd><a href="mailto:${esc(encodeURIComponent(r.email).replace('%40', '@'))}">${esc(r.email)}</a></dd>${topics(r) ? `<dt>Topics</dt><dd>${esc(topics(r))}</dd>` : ''}
 ${r.kind === 'apply' ? `<dt>Level</dt><dd>${esc(LEVELS[r.level])}</dd><dt>Format</dt><dd>${esc(format(r.format))}</dd><dt>Hours a week</dt><dd>${esc(HOURS[r.hours])}</dd>` : ''}
-${r.kind === 'feedback' ? `<dt>May quote</dt><dd>${r.quote ? 'Yes, first name only' : 'No'}</dd>` : ''}${r.goal ? `<dt>${({ apply: 'Project', feedback: 'Feedback' })[r.kind] || 'Note'}</dt><dd class="long">${esc(r.goal)}</dd>` : ''}${r.link ? `<dt>Link</dt><dd><a rel="noreferrer noopener" href="${esc(r.link)}">${esc(r.link)}</a></dd>` : ''}</dl>
+${r.kind === 'feedback' ? `<dt>May quote</dt><dd>${r.quote ? 'Yes, first name only' : 'No'}</dd><dt>On the site</dt><dd>${r.published_at ? 'Yes, since ' + when({ created_at: r.published_at }) : 'No'}</dd>` : ''}${r.goal ? `<dt>${({ apply: 'Project', feedback: 'Feedback' })[r.kind] || 'Note'}</dt><dd class="long">${esc(r.goal)}</dd>` : ''}${r.link ? `<dt>Link</dt><dd><a rel="noreferrer noopener" href="${esc(r.link)}">${esc(r.link)}</a></dd>` : ''}</dl>
+${r.kind === 'feedback' ? share(r, back) : ''}
 <form class="status-form" method="post" action="/applications"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="back" value="${esc(back)}">
 <label for="s-${esc(r.id)}">Status</label><select id="s-${esc(r.id)}" name="status">${Object.entries(STATUSES).map(([k, v]) => option(k, v, r.status)).join('')}</select><button>Save</button></form>
 <details><summary>Delete</summary><form method="post" action="/applications"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="back" value="${esc(back)}"><p>This permanently deletes what ${esc(r.name)} sent.</p><button class="danger">Delete permanently</button></form></details></article>`).join('\n');
@@ -84,7 +94,10 @@ export async function POST(request) {
     const status = String(form.get('status') || '');
     if (!Object.hasOwn(STATUSES, status)) return new Response('Choose one of the listed statuses.', { status: 400, headers: HEADERS });
     await setStatus(id, status);
-  } else if (action === 'delete') await remove(id);
+  } else if (action === 'publish') {
+    if (!await publish(id)) return new Response('Only feedback that allows a quote, from someone whose enquiry is marked Client, can be published.', { status: 409, headers: HEADERS });
+  } else if (action === 'unpublish') await unpublish(id);
+  else if (action === 'delete') await remove(id);
   else return new Response('Unknown action.', { status: 400, headers: HEADERS });
   // Only ever return to the applications page itself.
   const back = String(form.get('back') || '');
