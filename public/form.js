@@ -11,6 +11,11 @@ function syncTopics() {
   tabs.forEach(t => t.setAttribute('aria-pressed', boxes.find(b => b.value === t.dataset.topic).checked));
   const n = boxes.filter(b => b.checked).length;
   $('#tear').textContent = n ? `${n} ${n === 1 ? 'topic' : 'topics'} picked. I’ve added them to the form.` : 'Pick any topics that interest you and I’ll add them to the form for you.';
+  $('#next').hidden = !n;
+  document.querySelectorAll('[data-choose]').forEach(b => {
+    const on = boxes.find(x => x.value === b.dataset.choose).checked;
+    b.dataset.on = on;
+  });
 }
 function syncKind() {
   const interest = form.elements.kind.value === 'interest';
@@ -32,6 +37,13 @@ function setError(name, message) {
 tabs.forEach(t => t.addEventListener('click', () => {
   const box = boxes.find(b => b.value === t.dataset.topic);
   box.checked = !box.checked; setError('topics'); syncTopics();
+}));
+// "Add to the form" buttons under each topic: tick the topic, then take the person to the form.
+document.querySelectorAll('[data-choose]').forEach(b => b.addEventListener('click', () => {
+  const box = boxes.find(x => x.value === b.dataset.choose);
+  if (!box.checked) { box.checked = true; setError('topics'); syncTopics(); }
+  $('#form').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  $('#form-title').focus({ preventScroll: true });
 }));
 form.addEventListener('input', e => {
   if (e.target.name === 'topics') syncTopics();
