@@ -163,3 +163,36 @@ test('long lists are split into pages', async () => {
   assert.ok(second.includes(`Person ${PAGE_SIZE + 3}<`));
   assert.equal((await (await see('/applications?format=csv')).text()).trim().split('\r\n').length, PAGE_SIZE + 4, 'the CSV has every match, not one page');
 });
+
+test('feedback is published only with permission and a Client enquiry, and shows the first name only', async () => {
+  const { GET: quotes } = await import('../api/quotes.js');
+  const shown = async () => (await (await quotes()).json()).quotes;
+  await clear();
+  const feedback = extra => ({ id: crypto.randomUUID(), kind: 'feedback', name: 'Grace Hopper', email: 'Grace@Example.com', goal: 'The review found my leak.\nVery useful.', quote: true, agree: true, ...extra });
+  const yes = feedback(), no = feedback({ quote: false, email: 'other@example.com' });
+  const enquiry = person({ email: 'grace@example.com' });
+  await quiet(async () => { for (const f of [yes, no, enquiry]) assert.equal((await send(f)).status, 200); });
+
+  assert.equal((await post({ action: 'publish', id: yes.id })).status, 409, 'not yet a client');
+  assert.ok((await (await see('/applications?kind=feedback')).text()).includes('mark their enquiry (same email) as Client first'));
+  assert.equal((await post({ action: 'status', id: enquiry.id, status: 'client' })).status, 303);
+  assert.ok((await (await see('/applications?kind=feedback')).text()).includes('Publish on the site'));
+  assert.equal((await post({ action: 'publish', id: no.id })).status, 409, 'no permission to quote');
+  assert.equal((await post({ action: 'publish', id: enquiry.id })).status, 409, 'an enquiry is not feedback');
+  assert.deepEqual(await shown(), []);
+
+  assert.equal((await post({ action: 'publish', id: yes.id })).status, 303);
+  assert.deepEqual(await shown(), [{ name: 'Grace', text: 'The review found my leak.\nVery useful.' }]);
+  assert.ok(!JSON.stringify(await shown()).includes('@'), 'no email address is public');
+  assert.ok((await (await see('/applications?kind=feedback')).text()).includes('Unpublish'));
+
+  assert.equal((await post({ action: 'unpublish', id: yes.id })).status, 303);
+  assert.deepEqual(await shown(), []);
+  await post({ action: 'publish', id: yes.id });
+  await db.query("UPDATE applications SET created_at = now() - interval '13 months' WHERE id = $1", [yes.id]);
+  assert.deepEqual(await shown(), [], 'a quote goes when its feedback expires');
+});
+test('the publish buttons need the password and the same origin', async () => {
+  assert.equal((await admin.POST(new Request(site + '/applications', { method: 'POST', headers: { origin: site }, body: new URLSearchParams({ action: 'publish', id: crypto.randomUUID() }) }))).status, 401);
+  assert.equal((await admin.POST(new Request(site + '/applications', { method: 'POST', headers: { origin: 'https://evil.test', ...auth }, body: new URLSearchParams({ action: 'publish', id: crypto.randomUUID() }) }))).status, 403);
+});
