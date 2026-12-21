@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { useDatabase } from '../lib/db.js';
-import { check, TOPICS, LEVELS, FORMATS, HOURS } from '../lib/fields.js';
+import { check, TOPICS, LEVELS, HOURS } from '../lib/fields.js';
 import { POST as apply } from '../api/apply.js';
 import * as admin from '../api/applications.js';
 
@@ -20,7 +20,7 @@ const clear = async () => { await see(); await db.query('DELETE FROM application
 
 test('the page offers the same choices the server accepts', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  for (const [name, options] of Object.entries({ topics: TOPICS, level: LEVELS, format: FORMATS, hours: HOURS })) {
+  for (const [name, options] of Object.entries({ topics: TOPICS, level: LEVELS, hours: HOURS })) {
     const found = [...html.matchAll(new RegExp(`name="${name}" value="([^"]+)"[^>]*><span>([^<]+)`, 'g'))].map(m => [m[1], m[2]]);
     assert.deepEqual(Object.fromEntries(found), Object.fromEntries(Object.entries(options)));
   }
@@ -41,7 +41,7 @@ test('interest can be just a name, an email and consent', async () => {
   assert.ok(check(person({ topics: [], other: '' })).errors.topics, 'an application still needs a topic');
 });
 test('incomplete or invalid answers are refused', () => {
-  assert.deepEqual(Object.keys(check({ kind: 'apply', id: crypto.randomUUID() }).errors).sort(), ['agree', 'email', 'format', 'goal', 'hours', 'level', 'name', 'topics']);
+  assert.deepEqual(Object.keys(check({ kind: 'apply', id: crypto.randomUUID() }).errors).sort(), ['agree', 'email', 'goal', 'hours', 'level', 'name', 'topics']);
   for (const bad of [{ link: 'javascript:alert(1)' }, { topics: ['toString'] }, { level: 'constructor' }, { email: 'a@b' }, { goal: 'x'.repeat(1501) }, { agree: 'yes' }]) assert.ok(check(person(bad)).errors, JSON.stringify(bad));
   for (const bad of [null, [], 'x', 4]) assert.ok(check(bad).errors);
 });
@@ -96,4 +96,18 @@ test('feedback is stored with the quote permission the person chose', async () =
   assert.equal(check({ ...person(), quote: true }).value.quote, false, 'only feedback carries a quote permission');
   const html = await (await see('/applications?kind=feedback')).text();
   assert.ok(html.includes('Yes, first name only') && html.includes('2 matches'));
+});
+
+test('an application is stored as one to one without asking for a format', () => {
+  const { value } = check({ id: crypto.randomUUID(), kind: 'apply', name: 'A', email: 'a@example.com', topics: ['ai'], level: 'new', hours: '5', goal: 'Build', agree: true });
+  assert.equal(value.format, 'one');
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('name="format"'), 'the page no longer shows a format choice');
+});
+test('every public page has a canonical link and sharing tags', () => {
+  for (const page of ['index', 'privacy', 'feedback', 'sample-review', 'articles/reranker', 'articles/five-checks']) {
+    const html = readFileSync(new URL(`../public/${page}.html`, import.meta.url), 'utf8');
+    for (const tag of ['rel="canonical"', 'property="og:title"', 'property="og:description"', 'property="og:url"', 'property="og:type"', 'property="og:image"'])
+      assert.ok(html.includes(tag), `${page} has ${tag}`);
+  }
 });
