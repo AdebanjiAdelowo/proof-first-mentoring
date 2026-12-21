@@ -61,3 +61,4 @@ summary{cursor:pointer;padding:9px 0}details form{margin:6px 0 20px}details butt
 .free{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin-top:8px}.free a{display:block;padding:18px 20px;border:2px solid var(--line);border-radius:3px;text-decoration:none;height:100%}.free a:hover{border-color:var(--green)}.free strong{display:block;font-size:20px;line-height:1.2;margin-bottom:6px}.free span{color:var(--soft);font-size:16px}
 .session{margin-top:28px;padding:20px 24px;background:light-dark(#e6f3ee,#13261f);border-left:6px solid var(--board)}.session h3{margin-bottom:6px}
 @media(max-width:760px){.free{grid-template-columns:minmax(0,1fr)}}
+.read sup{font-size:.7em;line-height:0}.read sup a{text-decoration:none;padding:0 1px}.read .sources{padding-left:1.3em;font-size:16px;color:var(--soft)}.read .sources li+li{margin-top:8px}.read .sources a{overflow-wrap:anywhere}

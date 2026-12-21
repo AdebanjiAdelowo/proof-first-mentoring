@@ -12,7 +12,7 @@
 <h1>When adding a reranker made my search worse</h1>
 <p>Rerankers are often described as the easy win in a retrieval-augmented generation (RAG) system: fetch some candidates quickly, then let a stronger model put them in a better order. In my <a href="https://github.com/AdebanjiAdelowo/legal-research-rag">Legal Research RAG</a> project, adding one made the results worse. Here’s what happened and what I’d check before adding a reranker to your own system.</p>
 <h2>The setup</h2>
-<p>The task is finding the court case a judge actually quoted, given the passage of the opinion that leads up to the quotation. There are 4,940 U.S. federal opinions to search and 2,000 test queries. Relevance is decided by the courts themselves, not by annotators.</p>
+<p>The task is finding the court case a judge actually quoted, given the passage of the opinion that leads up to the quotation. There are 4,940 U.S. federal opinions to search and 2,000 test queries. Relevance is decided by the courts themselves, not by annotators. The queries come from LePaRD, a published dataset of judges citing precedent<sup><a href="#s1">1</a></sup>. Its authors found the task hard too: their best method found the right passage in the top 10 for 59% of test queries, on a larger setup than mine.</p>
 <p>I compared three first-stage retrievers: BM25 keyword search, a small general-purpose dense encoder, and a hybrid that combines the two scores. Then I rescored the top 20 results with <code>cross-encoder/ms-marco-MiniLM-L6-v2</code>, a small reranker trained on web search queries.</p>
 <h2>The result</h2>
 <dl><dt>BM25</dt><dd>nDCG@10 0.176, falling to 0.153 after reranking</dd><dt>Hybrid</dt><dd>nDCG@10 0.186, falling to 0.160 after reranking</dd></dl>
@@ -20,6 +20,9 @@
 <p>This wasn’t because there was nothing left to fix. In 39% of queries the right case was already retrieved but sat between rank 11 and 100, which is exactly where a reranker is supposed to help.</p>
 <h2>Why I think it happened</h2>
 <p>The reranker learned from web search, where queries are short questions and the right passage contains the answer. Here, each query is about 90 words of legal argument, and the right passage doesn’t answer it; it states the rule the argument is about to rely on. A model trained to find answers ranks passages that restate the topic above the source of the rule.</p>
+<h2>What other people have found</h2>
+<p>My result goes against the usual finding, which is why it’s worth checking in your own system. BEIR, a benchmark of 18 retrieval datasets from different fields, found that BM25 is a strong baseline and that reranking gave the best results on average, at a high computing cost<sup><a href="#s2">2</a></sup>. “On average” hides the datasets where it didn’t help.</p>
+<p>There’s also a warning about how gains get reported. Jimmy Lin argued that many neural ranking papers claimed improvements by beating weak baselines<sup><a href="#s3">3</a></sup>. A follow-up study found that a third of the papers it checked used a baseline below the median of a standard benchmark, and that four of five neural rerankers couldn’t significantly beat a well-tuned baseline<sup><a href="#s4">4</a></sup>.</p>
 <h2>What it does and doesn’t show</h2>
 <p>It doesn’t show that reranking can’t work for legal search. It shows that a small general-domain reranker, used without adapting it, did worse than no reranker on this task. When I later tried a larger reranker (BGE) on a GPU, the change over BM25 was +0.004 nDCG@10 with a 95% interval from −0.006 to +0.014, so no clear gain either way, and it added about one second per query.</p>
 <h2>What to check in your own system</h2>
@@ -31,6 +34,7 @@
 <li><strong>Count the cost.</strong> An extra second per query matters if the benefit is unclear.</li>
 </ol>
 <p>The full results, code and a list of what didn’t work are in the <a href="https://github.com/AdebanjiAdelowo/legal-research-rag">project repository</a>.</p>
+<h2>Sources</h2><ol class="sources"><li id="s1">Mahari, Stammbach, Ash and Pentland (2024). <a href="https://aclanthology.org/2024.acl-long.532/">LePaRD: A Large-Scale Dataset of Judicial Citations to Precedent</a>. ACL 2024.</li><li id="s2">Thakur, Reimers, Rücklé, Srivastava and Gurevych (2021). <a href="https://arxiv.org/abs/2104.08663">BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval Models</a>. NeurIPS 2021 Datasets and Benchmarks.</li><li id="s3">Lin (2018). <a href="https://cs.uwaterloo.ca/~jimmylin/publications/Lin_SIGIRForum2018.pdf">The Neural Hype and Comparisons Against Weak Baselines</a>. SIGIR Forum 52(2).</li><li id="s4">Yang, Lu, Yang and Lin (2019). <a href="https://arxiv.org/abs/1904.09171">Critically Examining the “Neural Hype”: Weak Baselines and the Additivity of Effectiveness Gains from Neural Ranking Models</a>. SIGIR 2019.</li></ol>
 <p class="cta">If you have a RAG project and want someone to go through it with you, <a href="/#form">tell me about it</a>.</p>
 </main><footer><p>Made by <a href="https://adebanjiadelowo.github.io/">Adebanji Adelowo</a></p><p><a href="/privacy">Privacy</a></p></footer>
 </body></html>
