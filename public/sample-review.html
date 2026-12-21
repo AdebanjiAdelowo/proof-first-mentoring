@@ -23,16 +23,16 @@
 <h2>What I’d question</h2>
 <ul>
 <li><strong>The task may be narrower than the claim.</strong> “Find the case a judge quoted” is a good proxy, but researchers also need cases nobody quoted yet. The write-up should say how far results carry over.</li>
-<li><strong>The abstention signal doesn’t work.</strong> When the right case is missing, the best retrieval score can’t tell (AUROC 0.50, which is chance). The system still answers as if it had found something.</li>
+<li><strong>The abstention signal doesn’t work.</strong> When the right case is missing, the best retrieval score can’t tell (AUROC 0.50, which is chance), so a gate based on that score can’t reliably decide when to hold back.</li>
 <li><strong>Support checking is a trade-off, not a solution.</strong> The lexical judge almost never catches a false claim (2% of negated claims); the entailment judge catches 94% but rejects 21% of correct ones. Neither is ready to sit unsupervised in front of a user.</li>
 <li><strong>The generator is the weak link.</strong> With a small local model, strict verification left an answer on about 1% of queries, so the end-to-end system rarely produces something usable yet.</li>
 </ul>
 <h2>Could someone else reproduce it?</h2>
-<p>Mostly yes: data downloads are scripted with a checksum, dependencies are locked, and the default setup runs without a GPU or network. The GPU runs depend on a Kaggle notebook, which is harder to repeat exactly; recording the hardware and run logs alongside the results would help.</p>
+<p>Mostly yes: the benchmark file’s checksum is verified, dependencies are locked, and the local experiments run without a GPU. The GPU runs were done on a Kaggle notebook. Their commit, lockfile hash and corpus fingerprint are saved with the results, which is good practice, but repeating them still needs a Kaggle account and the same kind of GPU.</p>
 <h2>What I’d do next, in order</h2>
 <ol>
 <li><strong>Fix abstention before anything else.</strong> Train a small classifier on features beyond the top score (score gaps, court and date match) and measure it on the withheld-case test.</li>
-<li><strong>Apply date and jurisdiction filters by default.</strong> They’re the largest gains in the project: restricting to binding authority raised Recall@10 from 0.305 to 0.456.</li>
+<li><strong>Lead with the filtered results.</strong> Date and binding-authority filters are already in the default pipeline and gave the largest gain in the project (Recall@10 from 0.305 to 0.456), but the headline retrieval figures are the unfiltered ones. Put the filtered numbers first.</li>
 <li><strong>Report the support judges as a curve.</strong> Show the trade-off between catching false claims and rejecting true ones, and let the user pick a threshold.</li>
 <li><strong>Try a stronger generator under the same verification.</strong> Keep the strict checks and see whether a better model produces more verified answers.</li>
 <li><strong>Stop tuning the reranker.</strong> Two rerankers gave no clear gain; the time is better spent on the steps above.</li>
