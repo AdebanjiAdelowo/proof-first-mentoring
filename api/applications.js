@@ -19,6 +19,7 @@ function refuse(request) {
 }
 const topics = r => [...r.topics.map(t => TOPICS[t] || t), r.other].filter(Boolean).join(', ');
 const format = value => ({ ...FORMATS, group: 'Small group', either: 'Either' })[value] || value || '';
+const KIND = { apply: 'Enquiry', interest: 'Update list', feedback: 'Feedback' };
 const when = r => new Date(r.created_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
 /** Reads the filters from a URL, keeping only values the page understands. */
@@ -26,7 +27,7 @@ function filters(url) {
   const p = url.searchParams, status = p.get('status') || '', kind = p.get('kind') || '';
   return {
     status: Object.hasOwn(STATUSES, status) ? status : '',
-    kind: ['apply', 'interest'].includes(kind) ? kind : '',
+    kind: ['apply', 'interest', 'feedback'].includes(kind) ? kind : '',
     q: (p.get('q') || '').trim().slice(0, 100),
     page: Math.min(Math.max(parseInt(p.get('page'), 10) || 1, 1), 10000),
   };
@@ -39,8 +40,8 @@ const query = (f, extra = {}) => {
 function csv(rows) {
   // A leading quote mark stops spreadsheets running an answer as a formula.
   const cell = v => { const s = String(v ?? ''); return `"${(/^[\s]*[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
-  const lines = [['Received', 'Type', 'Status', 'Name', 'Email', 'Topics', 'Level', 'Format', 'Hours a week', 'Goal', 'Link'],
-    ...rows.map(r => [when(r), r.kind === 'apply' ? 'Application' : 'Interest', STATUSES[r.status] || r.status, r.name, r.email, topics(r), LEVELS[r.level], format(r.format), HOURS[r.hours], r.goal, r.link])];
+  const lines = [['Received', 'Type', 'Status', 'Name', 'Email', 'Topics', 'Level', 'Format', 'Hours a week', 'Goal', 'Link', 'May quote'],
+    ...rows.map(r => [when(r), KIND[r.kind] || r.kind, STATUSES[r.status] || r.status, r.name, r.email, topics(r), LEVELS[r.level], format(r.format), HOURS[r.hours], r.goal, r.link, r.kind === 'feedback' ? (r.quote ? 'Yes, first name only' : 'No') : ''])];
   return '﻿' + lines.map(l => l.map(cell).join(',')).join('\r\n');
 }
 
@@ -48,10 +49,10 @@ function page(rows, f, tally) {
   const total = rows[0]?.total || 0, pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const back = '/applications' + query(f);
   const option = (value, label, current) => `<option value="${value}"${value === current ? ' selected' : ''}>${esc(label)}</option>`;
-  const items = rows.map(r => `<article><h2>${esc(r.name)}</h2><p class="meta">${r.kind === 'apply' ? 'Enquiry' : 'Update list'} · ${when(r)} · <strong>${esc(STATUSES[r.status] || r.status)}</strong></p>
+  const items = rows.map(r => `<article><h2>${esc(r.name)}</h2><p class="meta">${KIND[r.kind] || esc(r.kind)} · ${when(r)} · <strong>${esc(STATUSES[r.status] || r.status)}</strong></p>
 <dl><dt>Email</dt><dd><a href="mailto:${esc(encodeURIComponent(r.email).replace('%40', '@'))}">${esc(r.email)}</a></dd>${topics(r) ? `<dt>Topics</dt><dd>${esc(topics(r))}</dd>` : ''}
 ${r.kind === 'apply' ? `<dt>Level</dt><dd>${esc(LEVELS[r.level])}</dd><dt>Format</dt><dd>${esc(format(r.format))}</dd><dt>Hours a week</dt><dd>${esc(HOURS[r.hours])}</dd>` : ''}
-${r.goal ? `<dt>${r.kind === 'apply' ? 'Project' : 'Note'}</dt><dd class="long">${esc(r.goal)}</dd>` : ''}${r.link ? `<dt>Link</dt><dd><a rel="noreferrer noopener" href="${esc(r.link)}">${esc(r.link)}</a></dd>` : ''}</dl>
+${r.kind === 'feedback' ? `<dt>May quote</dt><dd>${r.quote ? 'Yes, first name only' : 'No'}</dd>` : ''}${r.goal ? `<dt>${({ apply: 'Project', feedback: 'Feedback' })[r.kind] || 'Note'}</dt><dd class="long">${esc(r.goal)}</dd>` : ''}${r.link ? `<dt>Link</dt><dd><a rel="noreferrer noopener" href="${esc(r.link)}">${esc(r.link)}</a></dd>` : ''}</dl>
 <form class="status-form" method="post" action="/applications"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="back" value="${esc(back)}">
 <label for="s-${esc(r.id)}">Status</label><select id="s-${esc(r.id)}" name="status">${Object.entries(STATUSES).map(([k, v]) => option(k, v, r.status)).join('')}</select><button>Save</button></form>
 <details><summary>Delete</summary><form method="post" action="/applications"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="back" value="${esc(back)}"><p>This permanently deletes what ${esc(r.name)} sent.</p><button class="danger">Delete permanently</button></form></details></article>`).join('\n');
@@ -62,7 +63,7 @@ ${r.goal ? `<dt>${r.kind === 'apply' ? 'Project' : 'Note'}</dt><dd class="long">
 <body class="inbox"><main><h1>Applications</h1><p>${summary}</p>
 <form class="filters" method="get" action="/applications" role="search"><div><label for="q">Search name, email or text</label><input id="q" name="q" type="search" value="${esc(f.q)}" maxlength="100"></div>
 <div><label for="status">Status</label><select id="status" name="status">${option('', 'Any', f.status)}${Object.entries(STATUSES).map(([k, v]) => option(k, v, f.status)).join('')}</select></div>
-<div><label for="kind">Type</label><select id="kind" name="kind">${option('', 'Any', f.kind)}${option('apply', 'Enquiry', f.kind)}${option('interest', 'Update list', f.kind)}</select></div><button>Show</button>${filtered ? ' <a href="/applications">Clear</a>' : ''}</form>
+<div><label for="kind">Type</label><select id="kind" name="kind">${option('', 'Any', f.kind)}${option('apply', 'Enquiry', f.kind)}${option('interest', 'Update list', f.kind)}${option('feedback', 'Feedback', f.kind)}</select></div><button>Show</button>${filtered ? ' <a href="/applications">Clear</a>' : ''}</form>
 <p>${total} ${total === 1 ? 'match' : 'matches'}.${total ? ` <a href="/applications${query({ ...f, page: 1 }, { format: 'csv' })}" download>Download these as a spreadsheet (CSV)</a>` : ''}</p>
 ${total ? items : `<p>${filtered ? 'Nothing matches these filters.' : 'Nothing yet. New applications will appear here when you reload the page.'}</p>`}${nav}</main></body></html>`;
 }
