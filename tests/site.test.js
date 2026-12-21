@@ -86,3 +86,14 @@ test('a database failure is reported, not hidden', async () => {
   try { const r = await send(person()); assert.equal(r.status, 500); assert.match((await r.json()).message, /not saved/); }
   finally { console.error = error; useDatabase(async (t, p) => (await db.query(t, p)).rows); }
 });
+test('feedback is stored with the quote permission the person chose', async () => {
+  await clear();
+  const fb = extra => ({ id: crypto.randomUUID(), kind: 'feedback', name: 'Ada Lovelace', email: 'ada@example.com', goal: 'The review found a leak in my test split.', agree: true, ...extra });
+  assert.equal((await send(fb({ quote: true }))).status, 200);
+  assert.equal((await send(fb({ quote: 'yes' }))).status, 200);
+  assert.deepEqual((await rows()).map(r => [r.kind, r.quote]).sort((a, b) => a[1] - b[1]), [['feedback', false], ['feedback', true]]);
+  assert.ok(check(fb({ goal: '' })).errors.goal, 'feedback needs some text');
+  assert.equal(check({ ...person(), quote: true }).value.quote, false, 'only feedback carries a quote permission');
+  const html = await (await see('/applications?kind=feedback')).text();
+  assert.ok(html.includes('Yes, first name only') && html.includes('2 matches'));
+});

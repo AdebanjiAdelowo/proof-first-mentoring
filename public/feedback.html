@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feedback on your review: Proof-First Mentoring</title>
+<meta name="description" content="Tell me how your Proof-First project review went.">
+<link rel="canonical" href="https://proof-first-mentoring.vercel.app/feedback">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css"><script src="/feedback.js" defer></script>
+</head>
+<body class="inbox read"><main><p><a href="/">Back to mentoring</a></p>
+<h1>How did your review go?</h1>
+<p>If you’ve had a project review with me, I’d like to hear what helped and what didn’t. It only takes a minute.</p>
+<form id="feedback" novalidate hidden>
+<div class="field"><label for="name">Your name</label><p class="error" id="name-error" hidden></p><input id="name" name="name" aria-describedby="name-error" type="text" maxlength="100" autocomplete="name"></div>
+<div class="field"><label for="email">Email</label><p class="hint" id="email-hint">So I can reply. It’s never shown on the site.</p><p class="error" id="email-error" hidden></p><input id="email" name="email" aria-describedby="email-hint email-error" type="email" maxlength="254" autocomplete="email"></div>
+<div class="field"><label for="goal">What was useful, and what could have been better?</label><p class="error" id="goal-error" hidden></p><textarea id="goal" name="goal" aria-describedby="goal-error" rows="6" maxlength="1500"></textarea></div>
+<div class="field"><label class="pick"><input type="checkbox" id="quote" name="quote"><span>You may quote what I wrote on the mentoring site, with my first name only. (Optional)</span></label></div>
+<div class="field"><p class="error" id="agree-error" hidden></p><label class="pick"><input type="checkbox" id="agree" name="agree" aria-describedby="agree-error"><span>I’m 18 or over, and I agree that you may store this feedback and my details to read it and reply.</span></label><p class="hint">Read <a href="/privacy">how your answers are kept</a>.</p></div>
+<div class="trap" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+<button class="send" type="submit">Send feedback</button><p id="status" role="status"></p></form>
+<noscript><p>This form needs JavaScript. You can <a href="https://adebanjiadelowo.github.io/contact.html">contact me directly</a> instead.</p></noscript>
+<p id="done" role="status" tabindex="-1" hidden></p>
+</main><footer><p>Made by <a href="https://adebanjiadelowo.github.io/">Adebanji Adelowo</a></p><p><a href="/privacy">Privacy</a></p></footer>
+</body></html>

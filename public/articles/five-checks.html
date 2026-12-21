@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Five checks before you trust your model: Proof-First Mentoring</title>
+<meta name="description" content="A free article: five checks to run on any machine-learning result before you believe it, with examples from a real project.">
+<link rel="canonical" href="https://proof-first-mentoring.vercel.app/articles/five-checks">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css">
+</head>
+<body class="inbox read"><main><p><a href="/">Back to mentoring</a></p>
+<p class="meta">Free article · Adebanji Adelowo</p>
+<h1>Five checks before you trust your model</h1>
+<p>Most of the problems I find in machine-learning projects aren’t about the model. They’re about how the result was measured. These five checks catch a lot of them, and none needs special tools. The examples come from my own <a href="https://github.com/AdebanjiAdelowo/legal-research-rag">Legal Research RAG</a> project.</p>
+<h2>1. Beat something simple first</h2>
+<p>Before comparing clever models with each other, compare them with something simple: predicting the average, a linear model, or keyword search. In my project, plain BM25 keyword search scored nDCG@10 0.176. A small dense encoder on its own scored 0.152, so the more modern method was worse. Without the simple baseline I wouldn’t have known.</p>
+<h2>2. Keep test data you never touch</h2>
+<p>Set aside your test set before you start and use it once, at the end. Every time you tune on it, your score drifts upward and stops telling you how the model will do on new data. Use a separate development set for choices like thresholds and settings.</p>
+<p>A related trap is information from the future. In my project, when results weren’t filtered by date, 52% of the top-10 results for queries from 1975 to 1999 were cases decided <em>after</em> the query. A real researcher couldn’t have used those. Check that your model can’t see anything it wouldn’t have at prediction time.</p>
+<h2>3. Run it more than once</h2>
+<p>Try a few random seeds or data splits, or bootstrap your test queries. If the score moves a lot, a small improvement may just be noise. Report an interval, not just one number. In my project, a larger reranker changed the score by +0.004, but the 95% interval ran from −0.006 to +0.014, so I couldn’t claim it helped.</p>
+<h2>4. Write down what didn’t work</h2>
+<p>Failed ideas are results. They save the next person time, and they show you tested your claim honestly rather than keeping only the runs that looked good. My project’s error analysis has a table of the expectations that turned out wrong, including the reranker that made search worse.</p>
+<h2>5. Make it reproducible</h2>
+<p>Fix the random seed, record package versions (a lockfile does this), and say exactly where the data came from, including the version. Then check that someone else can run it from a clean start and get your numbers. If they can’t, nobody can check your result, including you in six months.</p>
+<p class="cta">Want someone to run these checks on your project with you? <a href="/#form">Tell me about it</a>.</p>
+</main><footer><p>Made by <a href="https://adebanjiadelowo.github.io/">Adebanji Adelowo</a></p><p><a href="/privacy">Privacy</a></p></footer>
+</body></html>
