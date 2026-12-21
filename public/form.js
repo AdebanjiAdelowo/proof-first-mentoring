@@ -10,7 +10,7 @@ form.hidden = false;
 function syncTopics() {
   tabs.forEach(t => t.setAttribute('aria-pressed', boxes.find(b => b.value === t.dataset.topic).checked));
   const n = boxes.filter(b => b.checked).length;
-  $('#tear').textContent = n ? `${n} ${n === 1 ? 'topic' : 'topics'} picked. They’re filled in on the form.` : 'Tear off the topics you want. They’ll be filled in on the form.';
+  $('#tear').textContent = n ? `${n} ${n === 1 ? 'topic' : 'topics'} picked. I’ve added them to the form.` : 'Pick any topics that interest you and I’ll add them to the form for you.';
 }
 function syncKind() {
   const interest = form.elements.kind.value === 'interest';
